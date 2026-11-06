@@ -22,10 +22,30 @@ const bool = (name, fallback) => {
 };
 
 const provider = env('LLM_PROVIDER', 'mock').toLowerCase();
+const baseUrl = env('BASE_URL', 'http://localhost:3000');
+
+/** "https://Example.com/path/" -> "https://example.com". Returns '' if it is not an http(s) URL. */
+function toOrigin(value) {
+  try {
+    const u = new URL(String(value).trim());
+    return /^https?:$/.test(u.protocol) ? u.origin : '';
+  } catch {
+    return '';
+  }
+}
+const allowedOriginsRaw = env('ALLOWED_ORIGINS', '').split(',').map((s) => s.trim()).filter(Boolean);
 
 const config = {
   port: num('PORT', 3000),
-  baseUrl: env('BASE_URL', 'http://localhost:3000'),
+  baseUrl,
+  // Other sites whose pages may post the form to /api/review (CORS). The app's own origin is always allowed.
+  allowedOrigins: allowedOriginsRaw.map(toOrigin).filter(Boolean),
+  // Use Cloudflare's CF-Connecting-IP header as the visitor's IP. Only safe when every request comes through Cloudflare.
+  trustCfConnectingIp: bool('TRUST_CF_CONNECTING_IP', false),
+  // When set, GET / redirects here (301) instead of showing the form page.
+  homeRedirectUrl: env('HOME_REDIRECT_URL', ''),
+  // Where the "try again" link in emails points.
+  formUrl: env('FORM_URL', baseUrl),
   // "~/vqc-data" means a folder in the home directory, which survives redeploys on shared hosting.
   dataDir: path.resolve(env('DATA_DIR', path.join(__dirname, '..', 'data')).replace(/^~(?=$|\/)/, os.homedir())),
   trustProxy: bool('TRUST_PROXY', true),
@@ -116,7 +136,18 @@ function checkConfig() {
   if (email.transport === 'smtp' && (!email.smtp.host || !email.smtp.user || !email.smtp.pass)) {
     problems.push('SMTP_HOST, SMTP_USER and SMTP_PASS are required when EMAIL_TRANSPORT=smtp.');
   }
+  for (const o of allowedOriginsRaw) {
+    if (!toOrigin(o)) problems.push(`ALLOWED_ORIGINS has "${o}", which is not an origin like https://example.com.`);
+  }
+  if (config.homeRedirectUrl) {
+    if (!toOrigin(config.homeRedirectUrl)) {
+      problems.push('HOME_REDIRECT_URL must be a full http(s) URL.');
+    } else if (toOrigin(config.homeRedirectUrl) === toOrigin(config.baseUrl) && new URL(config.homeRedirectUrl).pathname === '/') {
+      problems.push('HOME_REDIRECT_URL points at this app\'s own home page, which would redirect forever.');
+    }
+  }
+  if (!toOrigin(config.formUrl)) problems.push('FORM_URL must be a full http(s) URL.');
   return problems;
 }
 
-module.exports = { config, checkConfig };
+module.exports = { config, checkConfig, toOrigin };

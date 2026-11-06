@@ -64,6 +64,17 @@ Everything is set with environment variables. [.env.example](.env.example) lists
 | `LIMIT_PER_EMAIL_PER_DAY`, `LIMIT_PER_IP_PER_DAY`, `LIMIT_TOTAL_PER_DAY` | Caps that protect your AI bill |
 | `DATA_DIR` | Where queued jobs and opted-in subscribers are stored. Must be outside any folder that is replaced on deploy. |
 
+### Using the form from another site
+
+By default the form lives on this app's own page at `/`. You can also put it on another site, such as your blog, and have that page post to this app's `/api/review` from the browser. All of this is off unless you set it:
+
+- **`ALLOWED_ORIGINS`**: a comma-separated list of origins whose pages may post the form, for example `https://example.com`. Their requests get CORS headers, so the page can read the reply and show error messages. A browser post from any other site is refused with 403. Requests with no `Origin` header, like curl or the app's own page, work as before.
+- **Same field names.** The other page must send a `multipart/form-data` POST with the same fields: `businessSize` (`small` or `midsize`), `role` (`owner`, `manager` or `other`), `document` (the PDF), `email`, `optIn` (`yes`, optional), `acceptTerms` (`yes`) and, when Turnstile is on, `cf-turnstile-response`. The reply is `{ ok, email, fileName, pages }` with status 202, or `{ ok: false, error }`.
+- **Turnstile.** If you use it, add the other site's hostname to the widget's hostname list in the Cloudflare dashboard, and use the same site key there. Otherwise the spam check fails.
+- **`TRUST_CF_CONNECTING_IP=true`** makes the per-IP limit use Cloudflare's `CF-Connecting-IP` header. Turn it on only when every request reaches the app through Cloudflare, because anyone can fake the header otherwise.
+- **`HOME_REDIRECT_URL`** sends visitors from `/` to the new page with a 301. Static files, `/api/review` and `/healthz` keep working. Browsers remember a 301, so be sure before you turn it on.
+- **`FORM_URL`** is where the "try again" link in the failure email points. It defaults to `BASE_URL`.
+
 ### Choosing a model
 
 Any capable model works. Larger models give more careful reviews; the cost per review depends on the model and document length. Text mode (the default for text PDFs) is cheaper than sending the PDF file. Check your provider's pricing page.

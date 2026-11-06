@@ -6,9 +6,10 @@
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
+const net = require('node:net');
 const express = require('express');
 const multer = require('multer');
-const { config, checkConfig } = require('./src/config');
+const { config, checkConfig, toOrigin } = require('./src/config');
 const { readPdf, UserFacingError } = require('./src/pdf-text');
 const { enqueue, resume, stats } = require('./src/queue');
 const { checkLimits, recordUse, releaseUse, verifyTurnstile } = require('./src/guards');
@@ -74,6 +75,7 @@ function renderPage() {
 }
 let pageCache = null;
 app.get('/', (req, res) => {
+  if (config.homeRedirectUrl) return res.redirect(301, config.homeRedirectUrl);
   if (!pageCache || process.env.NODE_ENV !== 'production') pageCache = renderPage();
   res.type('html').send(pageCache);
 });
@@ -95,7 +97,48 @@ function cleanFileName(name) {
   return (base || 'document.pdf').slice(0, 120);
 }
 
-app.post('/api/review', (req, res) => {
+/* ---------- Which sites may post the form ---------- */
+const ownOrigin = toOrigin(config.baseUrl);
+const normalOrigin = (origin) => toOrigin(origin) || String(origin).toLowerCase();
+const isAllowedOrigin = (origin) => config.allowedOrigins.includes(normalOrigin(origin));
+function isOwnOrigin(req, origin) {
+  if (normalOrigin(origin) === ownOrigin) return true;
+  // Also accept the host the request was sent to, so the app's own page keeps working if BASE_URL is out of date.
+  try { return new URL(origin).host === String(req.get('host') || '').toLowerCase(); } catch { return false; }
+}
+
+/** Adds CORS headers for allowed origins, so their pages can read the reply, including error messages. */
+function reviewCors(req, res, next) {
+  const origin = req.get('origin');
+  if (origin && isAllowedOrigin(origin)) {
+    res.set('Access-Control-Allow-Origin', origin);
+    res.vary('Origin');
+  }
+  next();
+}
+
+app.options('/api/review', reviewCors, (req, res, next) => {
+  if (!res.get('Access-Control-Allow-Origin')) return next(); // not an allowed origin: unchanged (404)
+  res.set({ 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' });
+  res.status(204).end();
+});
+
+/** The visitor's IP. Behind Cloudflare, req.ip can be a Cloudflare address shared by many visitors. */
+function clientIp(req) {
+  if (config.trustCfConnectingIp) {
+    const cf = String(req.get('cf-connecting-ip') || '').trim();
+    if (net.isIP(cf)) return cf;
+  }
+  return req.ip || '';
+}
+
+app.post('/api/review', reviewCors, (req, res, next) => {
+  const origin = req.get('origin');
+  if (origin && !isOwnOrigin(req, origin) && !isAllowedOrigin(origin)) {
+    return res.status(403).json({ ok: false, error: 'This form can only be used from an allowed site.' });
+  }
+  next();
+}, (req, res) => {
   upload.single('document')(req, res, async (err) => {
     const fail = (status, message) => res.status(status).json({ ok: false, error: message });
     if (err) {
@@ -114,7 +157,7 @@ app.post('/api/review', (req, res) => {
       if (!EMAIL_RE.test(email) || email.length > 200) return fail(400, 'Enter a valid email address.');
       if (b.acceptTerms !== 'yes') return fail(400, 'Please confirm that you understand the review is for information only.');
 
-      const ip = req.ip || '';
+      const ip = clientIp(req);
       if (!(await verifyTurnstile(b['cf-turnstile-response'], ip))) return fail(400, 'The spam check did not pass. Please try again.');
       const limitMessage = checkLimits({ email, ip });
       if (limitMessage) return fail(429, limitMessage);

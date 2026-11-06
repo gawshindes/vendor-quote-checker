@@ -165,13 +165,13 @@ async function sendFailureEmail({ to, meta, idempotencyKey }) {
   const body = `<tr><td style="padding:28px 32px;font-family:${sans};font-size:15px;line-height:1.6;color:#333333;">
 <h1 style="margin:0 0 14px;font-family:${serif};font-weight:normal;font-size:24px;color:#111111;">I could not finish your review</h1>
 <p style="margin:0 0 12px;">Something went wrong while I was reviewing <strong style="color:#111111;">${esc(meta.fileName)}</strong>, so there is no report this time. Your document has been deleted.</p>
-<p style="margin:0;">You can <a href="${esc(config.baseUrl)}" style="color:#111111;">try again</a>, or reply to this email and ${esc(b.ownerName.split(' ')[0])} will take a look.</p>
+<p style="margin:0;">You can <a href="${esc(config.formUrl)}" style="color:#111111;">try again</a>, or reply to this email and ${esc(b.ownerName.split(' ')[0])} will take a look.</p>
 </td></tr>${ctaBlock()}`;
   return send({
     to,
     subject: `Your vendor quote review could not be completed: ${meta.fileName}`,
     html: layout({ preheader: 'Something went wrong. Your document has been deleted.', bodyHtml: body }),
-    text: `I could not finish the review of ${meta.fileName}, so there is no report this time. Your document has been deleted. You can try again at ${config.baseUrl}.`,
+    text: `I could not finish the review of ${meta.fileName}, so there is no report this time. Your document has been deleted. You can try again at ${config.formUrl}.`,
   }, { idempotencyKey });
 }
 

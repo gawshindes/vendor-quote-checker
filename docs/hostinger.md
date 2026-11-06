@@ -46,6 +46,20 @@ TURNSTILE_SECRET_KEY=<secret key>
 
 With `NODE_ENV=production`, the app refuses to start if a required setting is missing, and the deployment log says which one.
 
+**Optional: the form on another site.** Leave these out to use the app's own page. See "Using the form from another site" in the README.
+
+```
+ALLOWED_ORIGINS=https://yourdomain.com
+TRUST_CF_CONNECTING_IP=false
+HOME_REDIRECT_URL=https://yourdomain.com/tools/vendor-quote-checker/
+FORM_URL=https://yourdomain.com/tools/vendor-quote-checker/
+```
+
+- `ALLOWED_ORIGINS`: sites whose pages may post the form to `/api/review`. Empty allows only this app's own page.
+- `TRUST_CF_CONNECTING_IP`: set to `true` only if the app's domain is proxied by Cloudflare, so the per-IP limit sees real visitors.
+- `HOME_REDIRECT_URL`: `/` redirects here with a 301. Empty shows the form.
+- `FORM_URL`: the "try again" link in emails. Empty means `BASE_URL`.
+
 ## 4. Deploy and test
 
 1. Click **Deploy** (or **Redeploy**). Watch the deployment log for errors.

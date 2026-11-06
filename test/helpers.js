@@ -23,6 +23,10 @@ function setTestEnv(extra = {}) {
     EMAIL_BCC: '',
     TURNSTILE_SITE_KEY: '',
     TURNSTILE_SECRET_KEY: '',
+    ALLOWED_ORIGINS: '',
+    TRUST_CF_CONNECTING_IP: '',
+    HOME_REDIRECT_URL: '',
+    FORM_URL: '',
     DATA_DIR: dataDir,
     ...extra,
   });
