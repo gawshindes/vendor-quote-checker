@@ -96,6 +96,18 @@ test('bad input is rejected with a clear message', async () => {
   }
 });
 
+test('startup and procurement are accepted; unknown size or role values are not', async () => {
+  const pdf = await makePdf({ pages: 1 });
+  const file = { buffer: pdf, name: 'a.pdf' };
+  assert.equal((await post(form({ businessSize: 'startup', email: 'startup@test.invalid' }, file))).status, 202);
+  assert.equal((await post(form({ role: 'procurement', email: 'procurement@test.invalid' }, file))).status, 202);
+  for (const [fields, msg] of [[{ businessSize: 'enterprise' }, /business size/], [{ role: 'purchasing' }, /role/], [{ businessSize: 'Startup' }, /business size/]]) {
+    const res = await post(form({ ...fields, email: 'unknown@test.invalid' }, file));
+    assert.equal(res.status, 400);
+    assert.match((await res.json()).error, msg);
+  }
+});
+
 test('rejected uploads do not use up the daily limit, and the limit is enforced', async () => {
   const email = 'limits@test.invalid';
   // A bad PDF must not count against this address.

@@ -15,6 +15,7 @@ Both files are read when a review runs, so a change takes effect on the next rev
 
 ## Version history
 
+- **0.4**: "Startup" business size and "Procurement or purchasing" role, each with its own guidance.
 - **0.3**: first-person AI voice; cautious, observational wording; "possible red flags".
 - **0.2**: reader's business size and role shape the review; overall rating removed.
 - **0.1**: first draft.

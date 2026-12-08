@@ -88,8 +88,8 @@ const upload = multer({
   limits: { fileSize: config.limits.maxFileMb * 1024 * 1024, files: 1, fields: 12 },
 });
 
-const SIZES = { small: 'Small business', midsize: 'Midsize business' };
-const ROLES = { owner: 'Business owner', manager: 'Manager', other: 'Other' };
+const SIZES = { small: 'Small business', midsize: 'Midsize business', startup: 'Startup' };
+const ROLES = { owner: 'Business owner', manager: 'Manager', procurement: 'Procurement or purchasing', other: 'Other' };
 const EMAIL_RE = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[a-z]{2,}$/i;
 
 function cleanFileName(name) {
